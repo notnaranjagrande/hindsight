@@ -36,7 +36,7 @@ async function boot() {
   let code = params.get("p");
   try { if (code) localStorage.setItem("hindsight-code", code); else code = localStorage.getItem("hindsight-code"); } catch (e) {}
   PLAYER_CODE = code || "";
-  if (online && !code) return fail(t("noCode"));
+  if (online && !code) return show(noCodePage);
 
   let player = null;
   if (online) { store = makeSupabaseStore(cfg, code); player = Promise.all([store.me(), store.state()]); player.catch(() => {}); }
@@ -58,6 +58,52 @@ async function boot() {
 function fail(msg, retry) {
   stage().innerHTML = `<section class="card"><p>${esc(msg)}</p>${retry ? `<button class="primary" id="retry">${t("retry")}</button>` : ""}</section>`;
   if (retry) $("#retry").onclick = () => location.reload();
+}
+
+// ---------- no player code: try the demo, or ask Ivar for a personal link ----------
+const accessForm = { open: false, name: "", contact: "", note: "", sent: false, error: "" };
+function noCodePage() {
+  const f = accessForm;
+  const demoHref = location.pathname + "?demo=1";
+  let body;
+  if (f.sent) {
+    body = `<p class="q">${t("reqThanks")}</p>`;
+  } else if (f.open) {
+    body = `
+      <form id="req" class="form" novalidate>
+        <label>${t("reqName")}<input id="rq-name" maxlength="60" autocomplete="name" value="${esc(f.name)}" required></label>
+        <label>${t("reqContact")}<input id="rq-contact" maxlength="120" autocomplete="email" value="${esc(f.contact)}" required></label>
+        <label>${t("reqNote")} <span class="muted">${t("reqOptional")}</span><textarea id="rq-note" maxlength="300" rows="3">${esc(f.note)}</textarea></label>
+        <p class="hint">${t("reqPrivacy")}</p>
+        ${f.error ? `<p class="bad" role="alert">${esc(f.error)}</p>` : ""}
+        <button class="primary" type="submit" id="rq-send">${t("reqSend")}</button>
+      </form>`;
+  } else {
+    body = `
+      <div class="options">
+        <button class="primary" id="rq-open">${t("reqButton")}</button>
+        <a class="btn" href="${esc(demoHref)}">${t("tryDemo")}</a>
+      </div>`;
+  }
+  stage().innerHTML = `<section class="card"><p>${esc(t("noCode"))}</p>${body}</section>`;
+
+  if (!f.open && !f.sent) $("#rq-open").onclick = () => { f.open = true; noCodePage(); $("#rq-name").focus(); };
+  if (f.open && !f.sent) {
+    const keep = () => { f.name = $("#rq-name").value; f.contact = $("#rq-contact").value; f.note = $("#rq-note").value; };
+    ["#rq-name", "#rq-contact", "#rq-note"].forEach(s => $(s).addEventListener("input", keep));
+    $("#req").onsubmit = async e => {
+      e.preventDefault(); keep();
+      if (!f.name.trim() || !f.contact.trim()) { f.error = t("reqMissing"); return noCodePage(); }
+      const btn = $("#rq-send"); btn.disabled = true; btn.textContent = t("loading");
+      try {
+        const db = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        const { error } = await db.rpc("hs_request_access", { p_name: f.name.trim(), p_contact: f.contact.trim(), p_note: f.note.trim(), p_lang: lang });
+        if (error) throw error;
+        f.sent = true; f.error = "";
+      } catch (err) { f.error = t("reqError"); }
+      noCodePage();
+    };
+  }
 }
 
 function topbar() {
