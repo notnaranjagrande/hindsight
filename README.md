@@ -1,5 +1,7 @@
 # Hindsight
 
+© 2026 Ivar Duvhok. All rights reserved. Designed and built by Ivar Duvhok as a CS398 final project at CUHK. Public only so the game can be hosted; see [LICENSE](LICENSE).
+
 En daglig aktie-gissning för nybörjare (CS398, CUHK). Spelaren ser ett riktigt men anonymt bolag som det såg ut för fem år sedan, gissar om aktien slår index och anger hur säker hen är. Sedan spolas fem år fram.
 
 Statisk webbapp (HTML/JS, inget byggsteg) på GitHub Pages med Supabase som databas. Utan Supabase-nycklar körs appen i demoläge, där svaren bara sparas i webbläsaren.
